@@ -199,3 +199,84 @@ def test_search_cli_stores_time_zone():
 def test_search_cli_default_time_zone_is_none():
     cli = SearchCli(lang="ja")
     assert cli.time_zone is None
+
+
+# ---------------------------------------------------------------------------
+# 7. --jvm-arg argument parsing (kaiwa20261001-2249.md)
+# ---------------------------------------------------------------------------
+
+def test_parse_args_single_jvm_arg():
+    parsed = parse_args(["--lang", "ja", "--jvm-arg=-Xmx8g"])
+    assert parsed.jvm_args == ["-Xmx8g"]
+
+
+def test_parse_args_multiple_jvm_args():
+    parsed = parse_args([
+        "--lang", "ja",
+        "--jvm-arg=-Xms2g",
+        "--jvm-arg=-Xmx16g",
+    ])
+    assert parsed.jvm_args == ["-Xms2g", "-Xmx16g"]
+
+
+def test_parse_args_no_jvm_arg_defaults_empty():
+    parsed = parse_args(["--lang", "ja"])
+    assert parsed.jvm_args == []
+
+
+# ---------------------------------------------------------------------------
+# 8. SearchCli stores jvm_args (kaiwa20261001-2249.md)
+# ---------------------------------------------------------------------------
+
+def test_search_cli_stores_jvm_args():
+    cli = SearchCli(lang="ja", jvm_args=["-Xmx8g"])
+    assert cli.jvm_args == ["-Xmx8g"]
+
+
+def test_search_cli_default_jvm_args_is_empty():
+    cli = SearchCli(lang="ja")
+    assert cli.jvm_args == []
+
+
+def test_search_cli_jvm_args_none_becomes_empty():
+    cli = SearchCli(lang="ja", jvm_args=None)
+    assert cli.jvm_args == []
+
+
+# ---------------------------------------------------------------------------
+# 9. load() passes jvm_args to SearchEngine (kaiwa20261001-2255.md)
+# ---------------------------------------------------------------------------
+
+def test_load_passes_jvm_args_to_search_engine(tmp_path, monkeypatch):
+    """SearchCli.load() が SearchEngine に jvm_args を渡すことを確認する。"""
+    path = tmp_path / "data.jsonl"
+    path.write_text('{"id":"1","text_en":"hello"}\n', encoding="utf-8")
+
+    captured: dict = {}
+
+    class _StubPipeline:
+        def load(self, **_kw):
+            pass
+
+    class _StubSearchEngine:
+        def __init__(self, lang, **kwargs):
+            captured["lang"] = lang
+            captured.update(kwargs)
+
+        def data(self, _path):
+            return _StubPipeline()
+
+        def count(self):
+            return 1
+
+        def close(self):
+            pass
+
+    import importlib
+    _main_mod = importlib.import_module("nlp4j_local_search.cli.search.main")
+    monkeypatch.setattr(_main_mod, "SearchEngine", _StubSearchEngine)
+
+    cli = SearchCli(lang="ja", jvm_args=["-Xms2g", "-Xmx16g"])
+    cli.load(str(path))
+
+    assert captured.get("jvm_args") == ["-Xms2g", "-Xmx16g"]

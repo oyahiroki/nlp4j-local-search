@@ -6,15 +6,12 @@ from .app import create_app
 from .service import ServerConfig
 
 
-def main():
+def _add_common_args(
+    p: argparse.ArgumentParser,
+) -> None:
+    """共通オプションをサブコマンドパーサーに追加する。"""
 
-    parser = argparse.ArgumentParser(
-        prog=(
-            "nlp4j-local-search-server"
-        )
-    )
-
-    parser.add_argument(
+    p.add_argument(
         "--lang",
         choices=[
             "ja",
@@ -23,30 +20,52 @@ def main():
         required=True,
     )
 
-    parser.add_argument(
+    p.add_argument(
         "--index",
         default="default",
     )
 
-    parser.add_argument(
+    p.add_argument(
         "--data",
         default=None,
     )
 
-    parser.add_argument(
+    p.add_argument(
         "--auto-analyze",
         action="store_true",
     )
 
-    parser.add_argument(
+    p.add_argument(
         "--host",
         default="127.0.0.1",
     )
 
-    parser.add_argument(
+    p.add_argument(
         "--port",
         type=int,
         default=9200,
+    )
+
+
+def main():
+
+    parser = argparse.ArgumentParser(
+        prog=(
+            "nlp4j-local-search-server"
+        ),
+    )
+
+    subparsers = parser.add_subparsers(
+        dest="command",
+        metavar="command",
+        required=True,
+    )
+
+    _add_common_args(
+        subparsers.add_parser(
+            "api",
+            help="REST API のみ起動",
+        )
     )
 
     args = parser.parse_args()
@@ -60,9 +79,7 @@ def main():
         data_path=args.data,
     )
 
-    app = create_app(
-        config
-    )
+    app = create_app(config)
 
     uvicorn.run(
         app,

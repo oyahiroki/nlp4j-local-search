@@ -126,11 +126,98 @@ print(output)
 ### Running
 
 ```bash
-nlp4j-local-search --help
+nlp4j-local-search --lang ja
+nlp4j-local-search --lang en --auto-analyze
+nlp4j-local-search --lang ja --time-zone "Asia/Tokyo"
+nlp4j-local-search --lang ja --jvm-arg=-Xmx8g
 ```
 
 Or via Python:
 
 ```bash
-python -m nlp4j_local_search.cli.search.main --help
+python -m nlp4j_local_search.cli.search.main --lang ja
+```
+
+### Available Commands
+
+| Command | Syntax | Description |
+|---|---|---|
+| `help` / `?` | `help` | Show help for all available commands. |
+| `info` | `info` | Show engine and JVM diagnostic information (document count, language, heap memory). |
+| `load` | `load("file.jsonl")` | Load a JSONL / JSONL.GZ dataset and build a local Lucene index. |
+| `fields` | `fields` | Show a summary of all fields that contain values (type, coverage, unique count, example). |
+| `aggregatable_fields` | `aggregatable_fields` | List fields available for aggregation / `view`. |
+| `count` | `count` | Show the total number of loaded documents. |
+| `search` | `search("query", [limit])` | Search using Lucene Query Parser syntax. |
+| `semantic_search` | `semantic_search("query", [limit])` | Search by vector similarity (requires `embedding=` at load time). |
+| `view` | `view("field", ...)` | Show popular values of a field, or a date histogram for DATE fields. |
+| `exit` / `quit` | `exit` | Exit the interactive shell. |
+
+### `info` — Engine & JVM Diagnostics
+
+`info` displays document count, language, auto-analyze setting, and JVM heap memory.
+This is useful for diagnosing memory pressure when working with large datasets.
+
+```text
+>> info
+
+Documents:       1,097,340
+Language:        ja
+Auto Analyze:    False
+
+JVM
+Java:            25.0.1
+Max Heap:        7,962 MB
+Allocated Heap:    512 MB
+Used Heap:         124 MB
+Free Heap:         388 MB
+```
+
+If `Max Heap` is too small for your dataset, restart the process with a larger heap:
+
+```bash
+# Increase JVM heap to 16 GB (must be specified at first SearchEngine creation)
+nlp4j-local-search --lang ja --jvm-arg=-Xmx16g
+```
+
+> **Note:** JVM can only be started once per process. The `--jvm-arg` option
+> (or `jvm_args=` in Python) takes effect only on the **first** `SearchEngine` initialization.
+> Subsequent calls to `SearchEngine()` with different `jvm_args` are silently ignored.
+
+### Usage Example
+
+```text
+>> load("dataset.jsonl.gz")
+Loading documents...
+Loading: 1,097,340 documents | 45,000 docs/sec | 24.4s
+Loaded 1,097,340 documents in 24.38 seconds (45,009 docs/sec).
+
+>> info
+
+Documents:       1,097,340
+Language:        ja
+Auto Analyze:    False
+
+JVM
+Java:            25.0.1
+Max Heap:        7,962 MB
+Allocated Heap:  1,024 MB
+Used Heap:         820 MB
+Free Heap:         204 MB
+
+>> count
+1,097,340
+
+>> fields
+...
+
+>> search("高橋留美子", 5)
+[doc-1] score=3.1415
+...
+
+>> view("category_s")
+...
+
+>> exit
+bye
 ```

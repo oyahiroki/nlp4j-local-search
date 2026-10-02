@@ -46,6 +46,30 @@ class SearchService:
         )
 
     # --------------------------------------------------
+    # capabilities
+    # --------------------------------------------------
+
+    def capabilities(
+        self,
+    ) -> dict[str, Any]:
+
+        embedding_enabled = (
+            self.engine.embedding is not None
+        )
+
+        vector_fields = [
+            name
+            for name in self.engine.fields()
+            if self.engine.field_info(name) is not None
+            and self.engine.field_info(name).type == "VECTOR"
+        ]
+
+        return {
+            "embedding": embedding_enabled,
+            "vector_fields": vector_fields,
+        }
+
+    # --------------------------------------------------
     # index
     # --------------------------------------------------
 

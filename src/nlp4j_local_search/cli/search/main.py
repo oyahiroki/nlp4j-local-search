@@ -18,6 +18,16 @@ Commands:
   ?
       Show this help.
 
+  info
+      Show engine and JVM diagnostic information.
+
+      Displays document count, language, auto-analyze setting,
+      and JVM heap memory (max / allocated / used / free).
+
+      Example:
+
+        info
+
   load("file.jsonl")
   load("file.jsonl.gz")
       Load a JSONL dataset and create a searchable local Lucene index.
@@ -359,6 +369,18 @@ def create_parser() -> argparse.ArgumentParser:
         help='Time zone for DATE fields, e.g. "Asia/Tokyo" or "UTC".',
     )
 
+    parser.add_argument(
+        "--jvm-arg",
+        dest="jvm_args",
+        action="append",
+        default=[],
+        help=(
+            "Additional JVM argument passed to the JVM at startup. "
+            "May be specified multiple times, e.g. --jvm-arg=-Xmx8g. "
+            "Takes effect only on the first load() call (JVM starts once per process)."
+        ),
+    )
+
     return parser
 
 
@@ -450,10 +472,12 @@ class SearchCli:
         lang: str,
         auto_analyze: bool = False,
         time_zone: str | None = None,
+        jvm_args: list[str] | None = None,
     ) -> None:
         self.lang = lang
         self.auto_analyze = auto_analyze
         self.time_zone = time_zone
+        self.jvm_args: list[str] = list(jvm_args or [])
         self.engine: SearchEngine | None = None
         self.loaded_path: Path | None = None
 
@@ -525,6 +549,7 @@ class SearchCli:
             auto_analyze=self.auto_analyze,
             embedding=embedder,
             time_zone=self.time_zone,
+            jvm_args=self.jvm_args or None,
         )
 
         if embedding is not None:
@@ -580,6 +605,43 @@ class SearchCli:
         except Exception:
             engine.close()
             raise
+
+    def info(self) -> None:
+        """エンジンと JVM の診断情報を表示する。"""
+        engine = self._require_engine()
+
+        # --- Document / engine info ---
+        doc_count = engine.count()
+        lang = engine.lang
+        auto_analyze = engine.auto_analyze
+
+        # --- JVM version (jpype 経由で取得) ---
+        java_version: str = "unknown"
+        try:
+            import jpype  # noqa: PLC0415
+            if jpype.isJVMStarted():
+                from java.lang import System  # noqa: PLC0415
+                java_version = str(
+                    System.getProperty("java.version")
+                )
+        except Exception:
+            pass
+
+        # --- JVM heap ---
+        mem = engine.jvm_memory()
+
+        print()
+        print(f"Documents:       {doc_count:,}")
+        print(f"Language:        {lang}")
+        print(f"Auto Analyze:    {auto_analyze}")
+        print()
+        print("JVM")
+        print(f"Java:            {java_version}")
+        print(f"Max Heap:        {mem['max_heap_mb']:,} MB")
+        print(f"Allocated Heap:  {mem['total_heap_mb']:,} MB")
+        print(f"Used Heap:       {mem['used_heap_mb']:,} MB")
+        print(f"Free Heap:       {mem['free_heap_mb']:,} MB")
+        print()
 
     def fields(self) -> None:
         engine = self._require_engine()
@@ -730,6 +792,10 @@ class SearchCli:
 
         if lower in {"help", "?"}:
             print(HELP_TEXT)
+            return True
+
+        if lower in {"info", "info()"}:
+            self.info()
             return True
 
         if lower in {"fields", "fields()"}:
@@ -923,6 +989,7 @@ def main(args: list[str] | None = None) -> int:
         lang=parsed_args.lang,
         auto_analyze=parsed_args.auto_analyze,
         time_zone=parsed_args.time_zone,
+        jvm_args=parsed_args.jvm_args or None,
     )
 
     try:

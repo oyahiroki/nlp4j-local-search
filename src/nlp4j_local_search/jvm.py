@@ -96,10 +96,60 @@ def extract_jar_contents(jar_path: Path) -> tuple[list[str], str]:
 _REQUIRED_JAVA_MAJOR = 21
 
 
+def _build_jvm_args(java_major: Optional[int], user_args: "list[str]") -> "list[str]":
+    """JVM 起動引数を組み立てる。
+
+    Args:
+        java_major: 検出した Java メジャーバージョン (検出失敗時は None)。
+        user_args:  ユーザーが ``ensure_jvm(jvm_args=...)`` で指定した引数リスト。
+
+    Returns:
+        ``jpype.startJVM()`` に渡す引数リスト。
+    """
+    args = list(user_args)
+
+    # --- Lucene 10 Vector API ---
+    # Lucene 10.x は JVM の Vector Incubator モジュールを利用して KNN 検索を高速化する。
+    # このオプションを付与しないと起動時に警告が出るだけでなく、最適化が無効になる。
+    # ベクトル検索の有無・embedding 設定の有無に関わらず、Lucene 10 を使う JVM 全体の
+    # 設定として常に追加する。
+    _VECTOR_MODULE_FLAG = "--add-modules=jdk.incubator.vector"
+    if _VECTOR_MODULE_FLAG not in args:
+        args.append(_VECTOR_MODULE_FLAG)
+
+    # --- Java 24+ native access ---
+    # JPype が JNI ネイティブライブラリをロードする際、Java 24 以降では
+    # "restricted method" 警告が出る（将来バージョンではブロック予定）。
+    # classpath 上の unnamed module に native access を明示的に許可する。
+    _NATIVE_ACCESS_FLAG = "--enable-native-access=ALL-UNNAMED"
+    if _NATIVE_ACCESS_FLAG not in args:
+        if java_major is not None and java_major >= 24:
+            args.append(_NATIVE_ACCESS_FLAG)
+
+    return args
+
+
 def ensure_jvm(
     classpath: Optional[Sequence[Union[str, Path]]] = None,
     jvm_args: Optional[Sequence[str]] = None,
 ) -> None:
+    """JVM を起動する（未起動の場合のみ）。
+
+    JVM はプロセス中で **最初の1回しか起動できません**。
+    すでに起動済みの場合はすべての引数を無視して即 return します。
+    したがって ``jvm_args`` でヒープサイズを変更したい場合は、
+    プロセス内で **最初** に呼ばれるタイミング
+    (最初の ``SearchEngine()`` / ``SearchEngine.open()`` 呼び出し時) に指定してください。
+
+    例::
+
+        engine = SearchEngine("ja", jvm_args=["-Xmx8g"])
+
+    Args:
+        classpath: 追加クラスパス。
+        jvm_args:  JVM 起動引数 (例: ``["-Xmx8g"]``)。
+                   JVM が既に起動済みの場合は無視されます。
+    """
     try:
         import jpype
         import jpype.imports  # noqa: F401
@@ -111,54 +161,42 @@ def ensure_jvm(
     if jpype.isJVMStarted():
         return
 
-    # Verify Java version before starting the JVM.
-    # The bundled JAR requires Java _REQUIRED_JAVA_MAJOR or later.
+    # --- Java バージョン確認 ---
+    # 必須バージョン未満の場合は明確なエラーを出す。
+    # バージョン取得失敗時は続行し、JVM 起動時のエラーに委ねる。
+    java_major: Optional[int] = None
     try:
         jvm_path = jpype.getDefaultJVMPath()
-        major = _detect_java_major_version(jvm_path)
-        if major is not None and major < _REQUIRED_JAVA_MAJOR:
+        java_major = _detect_java_major_version(jvm_path)
+        if java_major is not None and java_major < _REQUIRED_JAVA_MAJOR:
             raise JVMStartError(
                 f"Java {_REQUIRED_JAVA_MAJOR} or later is required, "
-                f"but Java {major} was detected. "
+                f"but Java {java_major} was detected. "
                 f"Please install Java {_REQUIRED_JAVA_MAJOR}+ and set JAVA_HOME accordingly."
             )
     except JVMStartError:
         raise
     except Exception:
-        pass  # バージョン取得失敗時は続行し、JVM 起動時のエラーに委ねる
+        pass
 
+    # --- classpath 構築 ---
     jar_path = default_jar_path()
-
-    # Start with the main JAR
     cp = [str(jar_path)]
 
-    # Extract nested JARs and resources; add both to the classpath
     try:
         nested_jars, res_dir = extract_jar_contents(jar_path)
         cp.extend(nested_jars)
         cp.append(res_dir)   # makes getResourceAsStream("/filename.bin") work
     except Exception as e:
         raise JVMStartError(f"Failed to process JAR file: {jar_path}") from e
-    
-    # Add user-specified classpath
+
     if classpath:
         cp.extend(str(Path(p)) for p in classpath)
 
-    args = list(jvm_args or [])
+    # --- JVM オプション構築 ---
+    args = _build_jvm_args(java_major, list(jvm_args or []))
 
-    # Java 24+ では JPype の JNI ネイティブライブラリロードに対して
-    # "restricted method" 警告が出る（将来バージョンではブロック予定）。
-    # classpath 上の unnamed module に native access を許可するオプションを自動付与する。
-    _NATIVE_ACCESS_FLAG = "--enable-native-access=ALL-UNNAMED"
-    if _NATIVE_ACCESS_FLAG not in args:
-        try:
-            major = _detect_java_major_version(jpype.getDefaultJVMPath())
-            if major is not None and major >= 24:
-                args.append(_NATIVE_ACCESS_FLAG)
-        except Exception:
-            # バージョン取得に失敗した場合は安全のためオプションを追加しない
-            pass
-
+    # --- JVM 起動 ---
     try:
         jpype.startJVM(*args, classpath=cp)
     except Exception as e:

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nlp4j-local-search"
-version = "0.8.0.0"
+version = "0.8.1.0"
 description = "Apache Lucene based in-memory local search engine for Python"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -55,3 +55,6 @@ nlp4j_local_search = ["jars/*.jar", "jars/**/*.jar"]
 nlp4j-data = "nlp4j_local_search.cli.data.shell:main"
 nlp4j-local-search = "nlp4j_local_search.cli.search.main:main"
 nlp4j-local-search-server = "nlp4j_local_search.server.main:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

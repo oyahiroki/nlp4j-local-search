@@ -185,7 +185,15 @@ class SearchEngine:
                 Custom classpath for JVM initialization.
 
             jvm_args:
-                Additional JVM arguments.
+                Additional JVM arguments passed to ``jpype.startJVM()``.
+
+                .. warning::
+
+                    JVM はプロセス中で **最初の1回しか起動できません**。
+                    JVM が既に起動済みの場合、この引数は無視されます。
+                    ヒープサイズ変更 (``"-Xmx8g"`` など) はプロセス内で
+                    **最初** の ``SearchEngine()`` / ``SearchEngine.open()``
+                    呼び出し時にのみ有効です。
         """
         # --- Resolve embedding provider ------------------------------------------
         if embedding is True:
@@ -227,8 +235,7 @@ class SearchEngine:
             from java.nio.file import Paths  # noqa: PLC0415
 
             builder = LocalSearch.builder(lang)
-            self.auto_analyze = bool(auto_analyze)
-            builder = builder.autoAnalyze(self.auto_analyze)
+            builder = builder.autoAnalyze(bool(auto_analyze))
 
             if time_zone is not None:
                 builder = builder.timeZone(str(time_zone))
@@ -277,25 +284,116 @@ class SearchEngine:
                         str(cfg.model) if cfg.model is not None else None,
                     )
 
-            self._java = builder.build()
-            self.lang = lang
-            if lang == "ja":
-                self._default_text_field = "text_ja"
-            elif lang == "en":
-                self._default_text_field = "text_en"
-            else:
-                self._default_text_field = "text"
-
-            # vector_dimension: legacy "vector" field のdimension（後方互換）
-            self.vector_dimension = int(self._java.getVectorDimension())
-            self.embedding: "Optional[EmbeddingProvider]" = resolved_embedding
-            self._analytics = None
-            self._closed = False
+            self._initialize_from_java(builder.build(), embedding=resolved_embedding)
 
         except ValueError:
             raise
         except Exception as e:
             raise JavaSearchError(f"Failed to create LocalSearch(lang={lang})") from e
+
+    @classmethod
+    def open(
+        cls,
+        path: Union[str, PathLike[str]],
+        *,
+        embedding: "Union[bool, EmbeddingProvider, None]" = False,
+        classpath: Optional[Sequence[str]] = None,
+        jvm_args: Optional[Sequence[str]] = None,
+    ) -> "SearchEngine":
+        """保存済みの LocalSearch インデックスを開く。
+
+        :meth:`save_index_to` で保存されたディレクトリから ``local-search.json`` を読み込み、
+        ``language`` / ``autoAnalyze`` / ``timeZone`` などの設定を自動的に復元する。
+        ``lang`` の指定は不要。
+
+        例::
+
+            # 保存
+            engine = SearchEngine(lang="ja", auto_analyze=False, time_zone="Asia/Tokyo")
+            engine.add("1", "東京の観光スポット")
+            engine.commit()
+            engine.save_index_to("./my-index")
+
+            # 別プロセスで復元（lang 不要）
+            engine = SearchEngine.open("./my-index")
+            print(engine.lang)        # "ja"
+            print(engine.time_zone)   # "Asia/Tokyo"
+            results = engine.search("東京")
+
+            # Embedding を指定して復元
+            engine = SearchEngine.open("./my-index", embedding=True)
+            engine.search_semantic("東京の古い街")
+
+        Args:
+            path:      :meth:`save_index_to` で保存したディレクトリのパス。
+            embedding: Embedding プロバイダー（:class:`__init__` の *embedding* と同じ）。
+            classpath: カスタム JVM クラスパス。
+            jvm_args:  追加 JVM 引数。
+
+        Returns:
+            復元された :class:`SearchEngine` インスタンス。
+
+        Raises:
+            :class:`~nlp4j_local_search.errors.JavaSearchError`:
+                インデックスのオープンに失敗したとき。
+        """
+        # --- Resolve embedding provider ------------------------------------------
+        if embedding is True:
+            from .embedding import create_default_embedding  # noqa: PLC0415
+            resolved_embedding = create_default_embedding()
+        elif embedding is False or embedding is None:
+            resolved_embedding = None
+        else:
+            resolved_embedding = embedding  # EmbeddingProvider instance
+
+        ensure_jvm(classpath=classpath, jvm_args=jvm_args)
+
+        try:
+            from java.nio.file import Paths  # noqa: PLC0415
+            from nlp4j.lucene import LocalSearch  # noqa: PLC0415
+
+            java_search = LocalSearch.open(Paths.get(str(path)))
+
+            engine = cls.__new__(cls)
+            engine._initialize_from_java(java_search, embedding=resolved_embedding)
+            return engine
+
+        except Exception as e:
+            raise JavaSearchError(
+                f"Failed to open LocalSearch index: {path}"
+            ) from e
+
+    def _initialize_from_java(
+        self,
+        java_search,
+        *,
+        embedding: "Optional[EmbeddingProvider]" = None,
+    ) -> None:
+        """Java LocalSearch インスタンスから Python オブジェクトの状態を初期化する。
+
+        ``__init__()`` と :meth:`open` の両方から呼ばれる共通初期化処理。
+        """
+        self._java = java_search
+
+        config = java_search.getConfig()
+
+        self.lang = str(config.getLanguage())
+        self.auto_analyze = bool(config.isAutoAnalyze())
+
+        zone_id = config.getZoneId()
+        self.time_zone: Optional[str] = str(zone_id.getId()) if zone_id is not None else None
+
+        if self.lang == "ja":
+            self._default_text_field = "text_ja"
+        elif self.lang == "en":
+            self._default_text_field = "text_en"
+        else:
+            self._default_text_field = "text"
+
+        self.vector_dimension = int(java_search.getVectorDimension())
+        self.embedding: "Optional[EmbeddingProvider]" = embedding
+        self._analytics = None
+        self._closed = False
 
     def add(
         self,
@@ -815,7 +913,7 @@ class SearchEngine:
 
         if self.embedding is None:
             raise InvalidDocumentError(
-                "embedding must be set in __init__ to use search_vector_by_text()"
+                "embedding must be configured to use search_vector_by_text()"
             )
 
         if not isinstance(text, str) or not text.strip():
@@ -1828,6 +1926,66 @@ class SearchEngine:
             raise JavaSearchError("Failed to save index") from e
         finally:
             self._closed = True
+
+    def jvm_memory(self) -> "dict[str, int]":
+        """現在の JVM ヒープメモリ使用状況を返す。
+
+        ``java.lang.Runtime.getRuntime()`` から取得したヒープ情報を MB 単位で返す。
+        大規模データを扱う際の診断や、``jvm_args=["-Xmx16g"]`` の設定確認に使用できる。
+
+        .. note::
+
+            JVM はプロセス中で **最初の1回しか起動できません**。
+            ``SearchEngine`` を複数インスタンス化しても、2個目以降の ``jvm_args`` は
+            無視されます（:func:`~nlp4j_local_search.jvm.ensure_jvm` が即 return するため）。
+            ヒープサイズを変更する場合は、**最初の** ``SearchEngine()`` / ``SearchEngine.open()``
+            呼び出し時に ``jvm_args=["-Xmx8g"]`` などを指定してください。
+
+        例::
+
+            engine = SearchEngine("ja")
+            mem = engine.jvm_memory()
+            print(mem)
+            # {'max_heap_mb': 7962, 'total_heap_mb': 512, 'free_heap_mb': 388, 'used_heap_mb': 124}
+
+            # ヒープが小さい場合は再起動して jvm_args を指定
+            engine = SearchEngine("ja", jvm_args=["-Xmx8g"])
+
+        Returns:
+            以下のキーを持つ dict:
+
+            ``max_heap_mb``
+                JVM が使用できる最大ヒープサイズ (MB)。
+                ``-Xmx`` 指定がなければ JVM ergonomics が決定した値。
+            ``total_heap_mb``
+                現在 JVM に確保されているヒープサイズ (MB)。
+            ``free_heap_mb``
+                現在の確保済みヒープのうち未使用分 (MB)。
+            ``used_heap_mb``
+                現在の使用中ヒープサイズ (MB) = ``total_heap_mb - free_heap_mb``。
+
+        Raises:
+            :class:`~nlp4j_local_search.errors.JavaSearchError`:
+                Java 層でエラーが発生したとき。
+        """
+        try:
+            from java.lang import Runtime  # noqa: PLC0415
+
+            runtime = Runtime.getRuntime()
+            max_heap = int(runtime.maxMemory())
+            total_heap = int(runtime.totalMemory())
+            free_heap = int(runtime.freeMemory())
+            used_heap = total_heap - free_heap
+
+            _MB = 1024 * 1024
+            return {
+                "max_heap_mb": max_heap // _MB,
+                "total_heap_mb": total_heap // _MB,
+                "free_heap_mb": free_heap // _MB,
+                "used_heap_mb": used_heap // _MB,
+            }
+        except Exception as e:
+            raise JavaSearchError("Failed to get JVM memory info") from e
 
     def close(self) -> None:
         if self._closed:

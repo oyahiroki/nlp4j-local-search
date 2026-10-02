@@ -7,6 +7,7 @@ from fastapi import (
 )
 
 from nlp4j_local_search import SearchEngine
+from nlp4j_local_search.errors import InvalidDocumentError
 
 from .models import (
     CountRequest,
@@ -124,6 +125,8 @@ def create_app(
     @app.get("/")
     def root():
 
+        caps = service().capabilities()
+
         return {
             "name":
             "nlp4j-local-search",
@@ -136,6 +139,7 @@ def create_app(
             "tagline":
             "Local Lucene search "
             "with NLP4J",
+            "capabilities": caps,
         }
 
     # --------------------------------------------
@@ -292,6 +296,17 @@ def run_search(
             detail={
                 "type":
                 "query_parsing_exception",
+                "reason": str(e),
+            },
+        )
+
+    except InvalidDocumentError as e:
+
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "type":
+                "invalid_argument_exception",
                 "reason": str(e),
             },
         )
