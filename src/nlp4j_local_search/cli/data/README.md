@@ -177,7 +177,7 @@ print(output)
 
 ## Relationship to `DataPipeline`
 
-Each pipeline-mutating command wraps a [`DataPipeline`][pipeline] operation.
+Each pipeline-mutating command wraps a `DataPipeline` operation.
 `DataPipeline` is immutable — every transform returns a new instance.
 The context stores the current instance, and `push_history()` saves the
 previous one for undo.

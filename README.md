@@ -29,7 +29,7 @@ For the REST server:
 pip install "nlp4j-local-search[server]"
 ```
 
-Requirements: Python 3.9 or later, Java 11 or later, and `jpype1` (installed as a dependency).
+Requirements: Python 3.9 or later, Java 21 or later, and `jpype1` (installed as a dependency).
 
 ## Quick Start — Python
 
