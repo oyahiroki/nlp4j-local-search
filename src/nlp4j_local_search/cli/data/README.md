@@ -1,3 +1,5 @@
+nlp4j-local-search/src/nlp4j_local_search/cli/data/README.md
+
 # nlp4j_local_search.cli.data — Interactive Data Shell
 
 `nlp4j-data` is an interactive REPL (Read-Eval-Print Loop) for inspecting,

@@ -1,3 +1,5 @@
+nlp4j-local-search/src/nlp4j_local_search/cli/README.md
+
 # Command-Line Interfaces
 
 Command-line tools and interactive utilities for `nlp4j-local-search`.

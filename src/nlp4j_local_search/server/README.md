@@ -1,3 +1,5 @@
+nlp4j-local-search/src/nlp4j_local_search/server/README.md
+
 # nlp4j-local-search — REST API Server
 
 An Elasticsearch / OpenSearch-style REST API server for [nlp4j-local-search](https://github.com/oyahiroki/nlp4j-local-search).

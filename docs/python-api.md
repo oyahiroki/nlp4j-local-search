@@ -1,3 +1,5 @@
+nlp4j-local-search/docs/python-api.md
+
 # Python API Guide
 
 [← Project README](../README.md) · [Vector search](vector-search.md) · [Query DSL](query-dsl.md)

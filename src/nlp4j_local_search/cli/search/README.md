@@ -1,3 +1,5 @@
+nlp4j-local-search/src/nlp4j_local_search/cli/search/README.md
+
 # nlp4j-local-search CLI
 
 `nlp4j-local-search` provides an interactive command-line interface for loading local JSONL datasets into Lucene and exploring them with full-text search, structured field queries, date ranges, aggregations, and relative-rate analysis.

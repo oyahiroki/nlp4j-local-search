@@ -1,3 +1,5 @@
+nlp4j-local-search/docs/query-dsl.md
+
 # Query DSL Guide
 
 [← Project README](../README.md) · [Python API](python-api.md) · [REST API](../src/nlp4j_local_search/server/README.md)
