@@ -1,6 +1,8 @@
-# nlp4j_local_search.cli
+# Command-Line Interfaces
 
 Command-line tools and interactive utilities for `nlp4j-local-search`.
+
+[← Project README](../../../README.md) · [Python API](../../../docs/python-api.md) · [Data processing](../data/README.md) · [REST API](../server/README.md)
 
 ---
 
@@ -10,6 +12,9 @@ Command-line tools and interactive utilities for `nlp4j-local-search`.
 src/nlp4j_local_search/cli/
 ├── __init__.py           # Package entry and re-exports
 ├── README.md             # This documentation
+├── commands.py           # Backward-compatibility re-export of data.commands
+├── context.py            # Backward-compatibility re-export of data.context
+├── shell.py              # Backward-compatibility re-export of data.shell
 ├── data/                 # nlp4j-data: Interactive data manipulation REPL
 │   ├── __init__.py
 │   ├── context.py        # DataShellContext (state & undo stack)
@@ -144,13 +149,13 @@ python -m nlp4j_local_search.cli.search.main --lang ja
 |---|---|---|
 | `help` / `?` | `help` | Show help for all available commands. |
 | `info` | `info` | Show engine and JVM diagnostic information (document count, language, heap memory). |
-| `load` | `load("file.jsonl")` | Load a JSONL / JSONL.GZ dataset and build a local Lucene index. |
+| `load` | `load("file.jsonl")` | Load a JSONL / JSONL.GZ dataset and build a local Lucene index. Optionally generate embeddings with `embedding="<field>"`. |
 | `fields` | `fields` | Show a summary of all fields that contain values (type, coverage, unique count, example). |
 | `aggregatable_fields` | `aggregatable_fields` | List fields available for aggregation / `view`. |
 | `count` | `count` | Show the total number of loaded documents. |
 | `search` | `search("query", [limit])` | Search using Lucene Query Parser syntax. |
 | `semantic_search` | `semantic_search("query", [limit])` | Search by vector similarity (requires `embedding=` at load time). |
-| `view` | `view("field", ...)` | Show popular values of a field, or a date histogram for DATE fields. |
+| `view` | `view("field" [, size] [, min_count])` | Show popular values of a field, or a date histogram for DATE fields. Accepts an optional Lucene query as second arg and `interval=` keyword for date histograms. |
 | `exit` / `quit` | `exit` | Exit the interactive shell. |
 
 ### `info` — Engine & JVM Diagnostics
@@ -221,3 +226,10 @@ Free Heap:         204 MB
 >> exit
 bye
 ```
+
+
+## Related documentation
+
+- [JSONL data processing](../data/README.md)
+- [Python library API](../../../docs/python-api.md)
+- [Vector search](../../../docs/vector-search.md)

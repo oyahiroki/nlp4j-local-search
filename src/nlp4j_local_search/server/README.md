@@ -1,6 +1,8 @@
 # nlp4j-local-search — REST API Server
 
-An Elasticsearch / OpenSearch-compatible REST API server for [nlp4j-local-search](https://github.com/oyahiroki/nlp4j-local-search).
+An Elasticsearch / OpenSearch-style REST API server for [nlp4j-local-search](https://github.com/oyahiroki/nlp4j-local-search).
+
+[← Project README](../../../README.md) · [Query DSL](../../../docs/query-dsl.md) · [Python API](../../../docs/python-api.md)
 
 ---
 
@@ -21,8 +23,10 @@ pip install "nlp4j-local-search[server]" httpx
 ## Quick Start
 
 ```bash
-nlp4j-local-search-server --lang ja --index myindex --data mydata.jsonl.gz
+nlp4j-local-search-server api --lang ja --index myindex --data mydata.jsonl.gz
 ```
+
+The `api` subcommand is required. Options:
 
 | Option | Default | Description |
 |---|---|---|
@@ -79,7 +83,11 @@ Returns server info.
   "name": "nlp4j-local-search",
   "cluster_name": "nlp4j-local-search",
   "version": { "distribution": "nlp4j-local-search" },
-  "tagline": "Local Lucene search with NLP4J"
+  "tagline": "Local Lucene search with NLP4J",
+  "capabilities": {
+    "embedding": false,
+    "vector_fields": []
+  }
 }
 ```
 
@@ -161,159 +169,7 @@ Returns the number of matching documents.
 
 ## Query DSL
 
-### `match_all`
-
-```json
-{ "query": { "match_all": {} } }
-```
-
-### `match` — full-text (TEXT field)
-
-```json
-{
-  "query": { "match": { "text_ja": "fuse replacement" } },
-  "size": 10
-}
-```
-
-### `match` — vector search (VECTOR field)
-
-When the target field is of type `VECTOR`, the query text is automatically
-passed through the configured embedding model and searched via Lucene HNSW.
-
-```json
-{
-  "query": { "match": { "vector": "fuse replacement" } },
-  "size": 10
-}
-```
-
-With explicit `k` and `num_candidates`:
-
-```json
-{
-  "query": {
-    "match": {
-      "vector": {
-        "query": "fuse replacement",
-        "k": 50,
-        "num_candidates": 200
-      }
-    }
-  },
-  "size": 10
-}
-```
-
-`k` controls how many candidates HNSW retrieves; `size` controls how many
-results are returned to the client.  `k` must be ≥ `from + size`.
-
-### `knn` — low-level vector search
-
-Use when you need direct control over the query vector.
-
-```json
-{
-  "query": {
-    "knn": {
-      "field": "vector",
-      "query_text": "fuse replacement",
-      "k": 10,
-      "num_candidates": 100
-    }
-  }
-}
-```
-
-Raw vector input:
-
-```json
-{
-  "query": {
-    "knn": {
-      "field": "vector",
-      "query_vector": [0.123, -0.456, 0.789],
-      "k": 10
-    }
-  }
-}
-```
-
-### `term`
-
-```json
-{ "query": { "term": { "maker_s": "NISSAN" } } }
-```
-
-### `range`
-
-```json
-{ "query": { "range": { "year": { "gte": 2020, "lte": 2025 } } } }
-```
-
-Operators: `gt`, `gte`, `lt`, `lte`.
-
-### `query_string`
-
-```json
-{ "query": { "query_string": { "query": "text_ja:fuse AND maker_s:NISSAN" } } }
-```
-
-### `bool`
-
-```json
-{
-  "query": {
-    "bool": {
-      "must":    [ { "match": { "text_ja": "fuse" } } ],
-      "filter":  [ { "term":  { "maker_s": "NISSAN" } } ],
-      "must_not":[ { "term":  { "maker_s": "TOYOTA" } } ],
-      "should":  [ { "term":  { "category_s": "safety" } } ]
-    }
-  }
-}
-```
-
-**Vector search with filter:**
-
-```json
-{
-  "query": {
-    "bool": {
-      "must":   [ { "match": { "vector": "fuse replacement" } } ],
-      "filter": [ { "term":  { "maker_s": "NISSAN" } } ]
-    }
-  },
-  "size": 10
-}
-```
-
-> **v1 limitation:** `bool.should` combined with a VECTOR query, and hybrid
-> BM25 + VECTOR ranking (multiple queries in `must`), are not supported yet.
-
----
-
-## Source Filtering (`_source`)
-
-```json
-{ "query": { "match_all": {} }, "_source": ["title", "maker_s"] }
-```
-
-```json
-{ "query": { "match_all": {} }, "_source": { "includes": ["title"], "excludes": ["body"] } }
-```
-
-```json
-{ "query": { "match_all": {} }, "_source": false }
-```
-
----
-
-## Pagination
-
-```json
-{ "query": { "match_all": {} }, "size": 20, "from": 40 }
-```
+See the [Query DSL Guide](../../../docs/query-dsl.md) for supported query forms (`match_all`, `match`, `knn`, `term`, `range`, `query_string`, `bool`), `_source` filtering, pagination and current limitations.
 
 ---
 
@@ -341,8 +197,7 @@ layer never needs to know whether a query is lexical or vector.
 
 ```python
 from nlp4j_local_search import SearchEngine
-from nlp4j_local_search.server import create_app
-from nlp4j_local_search.server.service import ServerConfig
+from nlp4j_local_search.server import create_app, ServerConfig
 
 config = ServerConfig(lang="ja", index_name="myindex", data_path="data.jsonl.gz")
 app = create_app(config)
