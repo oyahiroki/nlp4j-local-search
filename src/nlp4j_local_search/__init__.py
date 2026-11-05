@@ -14,6 +14,7 @@ from .result import QueryValidationResult, SearchResult
 from .view import ViewBucket, ViewField, ViewResult
 from .data import DataPipeline, data
 from .data.errors import DataPipelineError, DataSourceError, DataWriteError, DataLoadError
+from .file_indexer import FileIndexer, IndexFileResult, IndexDirectoryResult
 
 __all__ = [
     # Search
@@ -46,4 +47,8 @@ __all__ = [
     "DataSourceError",
     "DataWriteError",
     "DataLoadError",
+    # File indexer
+    "FileIndexer",
+    "IndexFileResult",
+    "IndexDirectoryResult",
 ]

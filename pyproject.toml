@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nlp4j-local-search"
-version = "0.8.1.0"
+version = "0.9.0.0"
 description = "Apache Lucene based in-memory local search engine for Python"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -39,6 +39,16 @@ server = [
   "fastapi>=0.115",
   "uvicorn>=0.30",
 ]
+web = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+]
+mcp = [
+  "mcp>=2.0.0",
+]
+file-indexer = [
+  "docling>=2.0.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/oyahiroki/nlp4j-local-search"
@@ -49,12 +59,14 @@ Issues = "https://github.com/oyahiroki/nlp4j-local-search/issues"
 where = ["src"]
 
 [tool.setuptools.package-data]
-nlp4j_local_search = ["jars/*.jar", "jars/**/*.jar"]
+nlp4j_local_search = ["jars/*.jar", "jars/**/*.jar", "web_simple/static/*"]
 
 [project.scripts]
 nlp4j-data = "nlp4j_local_search.cli.data.shell:main"
 nlp4j-local-search = "nlp4j_local_search.cli.search.main:main"
 nlp4j-local-search-server = "nlp4j_local_search.server.main:main"
+nlp4j-local-search-mcp = "nlp4j_local_search.mcp.main:main"
+nlp4j-local-search-web = "nlp4j_local_search.web_simple.main:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

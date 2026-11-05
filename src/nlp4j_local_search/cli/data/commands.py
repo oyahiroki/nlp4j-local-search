@@ -221,6 +221,84 @@ class SaveConfigCommand(Command):
 
 
 # ---------------------------------------------------------------------------
+# index_file <path>
+# ---------------------------------------------------------------------------
+
+class IndexFileCommand(Command):
+    name = "index_file"
+    usage = "index_file <path>"
+    description = (
+        "Index a file into the search engine. "
+        "Supports CSV, JSON, JSONL (standard library) and "
+        "PDF, Word (.docx), PowerPoint (.pptx) via docling. "
+        "Requires a SearchEngine (load data first or attach an engine)."
+    )
+
+    def execute(self, context: DataShellContext, args: List[str]) -> str:
+        if len(args) != 1:
+            raise CommandError(f"Usage: {self.usage}")
+
+        engine = getattr(context, "engine", None)
+        if engine is None:
+            raise CommandError(
+                "No search engine attached. "
+                "Start the shell with a SearchEngine or use nlp4j-local-search."
+            )
+
+        path = args[0]
+        if not Path(path).exists():
+            raise CommandError(f"File not found: {path}")
+
+        from ...file_indexer import FileIndexer
+        result = FileIndexer().index_file(Path(path), engine)
+        return str(result)
+
+
+# ---------------------------------------------------------------------------
+# index_directory <directory> [pattern] [--recursive]
+# ---------------------------------------------------------------------------
+
+class IndexDirectoryCommand(Command):
+    name = "index_directory"
+    usage = "index_directory <directory> [pattern] [--recursive]"
+    description = (
+        "Index all matching files in a directory. "
+        "Optional pattern is a glob (e.g. *.pdf). "
+        "Pass --recursive to scan subdirectories. "
+        "Requires a SearchEngine."
+    )
+
+    def execute(self, context: DataShellContext, args: List[str]) -> str:
+        if not args:
+            raise CommandError(f"Usage: {self.usage}")
+
+        engine = getattr(context, "engine", None)
+        if engine is None:
+            raise CommandError(
+                "No search engine attached. "
+                "Start the shell with a SearchEngine or use nlp4j-local-search."
+            )
+
+        recursive = "--recursive" in args
+        remaining = [a for a in args if a != "--recursive"]
+
+        if not remaining:
+            raise CommandError(f"Usage: {self.usage}")
+
+        directory = remaining[0]
+        pattern = remaining[1] if len(remaining) > 1 else "*"
+
+        if not Path(directory).is_dir():
+            raise CommandError(f"Directory not found: {directory}")
+
+        from ...file_indexer import FileIndexer
+        result = FileIndexer().index_directory(
+            Path(directory), engine, pattern=pattern, recursive=recursive
+        )
+        return str(result)
+
+
+# ---------------------------------------------------------------------------
 # help / ?
 # ---------------------------------------------------------------------------
 
@@ -296,6 +374,8 @@ def build_default_registry() -> CommandRegistry:
         UndoCommand(),
         WriteJsonlCommand(),
         SaveConfigCommand(),
+        IndexFileCommand(),
+        IndexDirectoryCommand(),
         help_cmd,
         ExitCommand(),
     ]:

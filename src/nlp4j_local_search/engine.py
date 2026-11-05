@@ -18,6 +18,7 @@ from .view import ViewBucket, ViewField, ViewResult
 if TYPE_CHECKING:
     from .embedding import EmbeddingProvider
     from .data import DataPipeline
+    from .file_indexer import IndexFileResult, IndexDirectoryResult
 
 # フィールド絞り込み用の型エイリアス
 # 登録フィールド値: str または list[str]
@@ -2017,6 +2018,93 @@ class SearchEngine:
         """
         from .data import DataPipeline
         return DataPipeline.from_jsonl(path, engine=self)
+
+    def index_file(
+        self,
+        path: "Union[str, PathLike[str]]",
+        *,
+        commit: bool = True,
+        embedding_max_chars: int = 500,
+    ) -> "IndexFileResult":
+        """Index a single file into this engine.
+
+        Supported formats:
+
+        * ``.csv``, ``.json``, ``.jsonl`` — parsed with the Python standard
+          library (no extra dependencies required).
+        * ``.pdf``, ``.docx``, ``.pptx`` — converted to Markdown page-by-page
+          via `docling <https://github.com/DS4SD/docling>`_ (requires
+          ``pip install "nlp4j-local-search[file-indexer]"``).
+
+        Each page / record is stored as a separate document with file-level
+        metadata fields (``file_name_s``, ``file_md5_s``, ``file_created_dt``,
+        ``file_modified_dt``, ``file_size_i``, ``file_type_s``) and page-level
+        metadata fields (``page_number_i``, ``page_total_i``).
+
+        When this engine has an :attr:`embedding` provider, each page is also
+        split into paragraphs of up to *embedding_max_chars* characters and
+        stored as chunk documents with vector embeddings.  Chunk documents
+        carry a ``page_text_s`` field containing the full page text so that
+        the originating page can be retrieved from a chunk search hit.
+
+        Args:
+            path:               Path to the file to index.
+            commit:             Call :meth:`commit` after indexing.  Pass
+                                ``False`` when batching multiple calls and
+                                committing once at the end.
+            embedding_max_chars: Maximum characters per embedding chunk
+                                (default: 500).  Ignored when :attr:`embedding`
+                                is not set.
+
+        Returns:
+            :class:`~nlp4j_local_search.file_indexer.IndexFileResult`
+
+        Example::
+
+            result = engine.index_file("report.pdf")
+            print(result.pages_indexed)   # e.g. 12
+        """
+        from pathlib import Path as _Path
+        from .file_indexer import FileIndexer, IndexFileResult
+        return FileIndexer(embedding_max_chars=embedding_max_chars).index_file(
+            _Path(path), self, commit=commit
+        )
+
+    def index_directory(
+        self,
+        directory: "Union[str, PathLike[str]]",
+        *,
+        pattern: str = "*",
+        recursive: bool = False,
+        commit: bool = True,
+        embedding_max_chars: int = 500,
+    ) -> "IndexDirectoryResult":
+        """Index all matching files in *directory*.
+
+        Args:
+            directory:           Directory to scan.
+            pattern:             Glob pattern for filenames (e.g. ``"*.pdf"``).
+                                 Defaults to ``"*"`` (all files).
+            recursive:           Scan subdirectories recursively when ``True``.
+            commit:              Call :meth:`commit` once after all files are
+                                 indexed.
+            embedding_max_chars: Maximum characters per embedding chunk
+                                 (default: 500).  Ignored when :attr:`embedding`
+                                 is not set.
+
+        Returns:
+            :class:`~nlp4j_local_search.file_indexer.IndexDirectoryResult`
+
+        Example::
+
+            result = engine.index_directory("./docs", pattern="*.pdf")
+            print(result)
+        """
+        from pathlib import Path as _Path
+        from .file_indexer import FileIndexer, IndexDirectoryResult
+        return FileIndexer(embedding_max_chars=embedding_max_chars).index_directory(
+            _Path(directory), self, pattern=pattern, recursive=recursive, commit=commit
+        )
 
     def __enter__(self) -> "SearchEngine":
         return self

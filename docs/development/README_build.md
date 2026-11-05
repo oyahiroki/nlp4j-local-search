@@ -5,6 +5,7 @@ https://pypi.org/project/nlp4j-local-search/
 Editable install
 
 ```
+pip list | grep nlp4j
 python3 -m pip uninstall nlp4j-local-search
 python3 -m pip install -e .
 ```

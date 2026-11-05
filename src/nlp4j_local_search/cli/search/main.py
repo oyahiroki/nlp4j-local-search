@@ -151,6 +151,42 @@ Commands:
         view("timestamp_dt", interval="month")
         view("timestamp_dt", "Nissan", interval="year")
 
+  index_file("path/to/file")
+      Index a single file into the search engine.
+
+      Supported formats (no extra install):
+        .csv   — each row becomes one document
+        .json  — list → each element; dict → one document
+        .jsonl — each line becomes one document
+
+      Supported formats (requires docling):
+        .pdf  .docx  .pptx  — indexed page by page
+
+      Install docling:
+        pip install "nlp4j-local-search[file-indexer]"
+
+      Each document is stored with file metadata fields:
+        file_name_s, file_path_s, file_md5_s,
+        file_created_dt, file_modified_dt,
+        file_size_i, file_type_s,
+        page_number_i, page_total_i
+
+      Example:
+
+        index_file("report.pdf")
+        index_file("data.csv")
+
+  index_directory("path/to/dir")
+  index_directory("path/to/dir", pattern="*.pdf")
+  index_directory("path/to/dir", pattern="*.pdf", recursive=True)
+      Index all matching files in a directory.
+
+      Examples:
+
+        index_directory("./docs")
+        index_directory("./docs", pattern="*.pdf")
+        index_directory("./docs", pattern="*.csv", recursive=True)
+
   exit
   quit
       Exit the CLI.
@@ -606,6 +642,30 @@ class SearchCli:
             engine.close()
             raise
 
+    def index_file(self, path: str) -> None:
+        """ファイルをインデックスに追加する。"""
+        engine = self._require_engine()
+        from nlp4j_local_search.file_indexer import FileIndexer
+        result = FileIndexer().index_file(Path(path).expanduser(), engine)
+        print(result)
+
+    def index_directory(
+        self,
+        directory: str,
+        pattern: str = "*",
+        recursive: bool = False,
+    ) -> None:
+        """ディレクトリ内のファイルを一括インデックスに追加する。"""
+        engine = self._require_engine()
+        from nlp4j_local_search.file_indexer import FileIndexer
+        result = FileIndexer().index_directory(
+            Path(directory).expanduser(),
+            engine,
+            pattern=pattern,
+            recursive=recursive,
+        )
+        print(result)
+
     def info(self) -> None:
         """エンジンと JVM の診断情報を表示する。"""
         engine = self._require_engine()
@@ -932,6 +992,41 @@ class SearchCli:
                 *args,
                 interval=interval,
             )
+
+        elif name == "index_file":
+
+            if kwargs:
+                raise ValueError(
+                    "index_file() does not accept keyword arguments."
+                )
+
+            if len(args) != 1 or not isinstance(args[0], str):
+                raise ValueError(
+                    'Usage: index_file("path/to/file")'
+                )
+
+            self.index_file(args[0])
+
+        elif name == "index_directory":
+
+            unknown = set(kwargs) - {"pattern", "recursive"}
+            if unknown:
+                raise ValueError(
+                    f"Unknown index_directory options: {sorted(unknown)}"
+                )
+
+            if len(args) != 1 or not isinstance(args[0], str):
+                raise ValueError(
+                    'Usage: index_directory("path/to/dir", pattern="*.pdf", recursive=False)'
+                )
+
+            pattern = kwargs.get("pattern", "*")
+            recursive = bool(kwargs.get("recursive", False))
+
+            if not isinstance(pattern, str) or not pattern:
+                raise ValueError("pattern must be a non-empty string.")
+
+            self.index_directory(args[0], pattern=pattern, recursive=recursive)
 
         else:
             raise ValueError(
