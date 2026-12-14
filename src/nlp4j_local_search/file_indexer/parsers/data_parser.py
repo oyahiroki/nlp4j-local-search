@@ -24,7 +24,8 @@ class DataFileParser:
 
     Each row / record becomes one :class:`ParsedPage` whose ``text`` field
     is the JSON-serialised representation of that record.  This keeps the
-    text human-readable for full-text search while also being machine-parseable.
+    text human-readable while also being machine-parseable. JSONL pages also
+    carry the original object in ``record`` for field-based indexing.
 
     Supported extensions: ``.csv``, ``.json``, ``.jsonl`` (and ``.jsonl.gz``).
 
@@ -115,14 +116,20 @@ class DataFileParser:
 
         with _open_text(path) as f:
             i = 0
-            for line in f:
+            for line_number, line in enumerate(f, start=1):
                 line = line.strip()
                 if not line:
                     continue
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"Invalid JSONL at line {line_number}: {exc.msg}") from exc
+                if not isinstance(record, dict):
+                    raise ValueError(f"JSONL line {line_number} must be a JSON object")
                 i += 1
-                record = json.loads(line)
                 yield ParsedPage(
                     page_number=i,
                     page_total=total,
                     text=json.dumps(record, ensure_ascii=False),
+                    record=record,
                 )

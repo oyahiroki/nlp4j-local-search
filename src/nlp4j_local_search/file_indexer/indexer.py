@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import time
 import warnings
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional, Union
 
@@ -85,7 +86,15 @@ class FileIndexer:
     | ``page_total_i``      | INTEGER  | Total pages / records in the file |
     +-----------------------+----------+-----------------------------------+
 
-    **Embedding モード** (``engine.embedding`` が設定されている場合):
+    JSONL (including JSONL.GZ) is indexed as structured records: original
+    field names and values are passed to ``add_json``. An existing nonempty
+    ``id`` is retained; otherwise a file-based ID is generated. Original
+    fields take precedence over generated file metadata. No synthetic body
+    is created. With embedding enabled, a missing vector is generated from
+    the first nonempty body/text/text_ja/text_en string, if present. JSONL
+    records are not split into additional chunk documents.
+
+    **Embedding モード** (non-JSONL files, ``engine.embedding`` が設定されている場合):
 
     ページ全体のドキュメントに加え、パラグラフ単位のチャンクドキュメントも登録される。
     チャンクドキュメントには Embedding ベクトルが付与される。
@@ -138,12 +147,15 @@ class FileIndexer:
         engine: "SearchEngine",
         *,
         commit: bool = True,
+        source_name: Optional[str] = None,
     ) -> IndexFileResult:
         """Index a single file into *engine*.
 
         Args:
             path:   Path to the file to index.
             engine: Target :class:`~nlp4j_local_search.SearchEngine`.
+            source_name: Optional logical filename for a browser upload; its path
+                         is recorded as upload://<name>, not a temporary path.
             commit: If ``True`` (default) call ``engine.commit()`` after
                     indexing.  Pass ``False`` when batching multiple files
                     and committing once at the end.
@@ -187,6 +199,9 @@ class FileIndexer:
 
         try:
             meta = FileMetadata.from_path(path)
+            if source_name is not None:
+                # Browser uploads have no persistent server-side source path.
+                meta = replace(meta, file_name=source_name, file_path="upload://" + source_name)
             pages_indexed = self._add_pages(path, meta, parser, engine)
             if commit:
                 engine.commit()
@@ -261,7 +276,9 @@ class FileIndexer:
     ) -> int:
         """Parse *path* and add every page to *engine*.  Returns page count.
 
-        Embedding モード（``engine.embedding is not None``）の場合:
+        JSONL records are added as structured documents without chunking.
+
+        その他のファイルで Embedding モード（``engine.embedding is not None``）の場合:
         - ページドキュメント（full-text 検索用）を通常通り登録する。
         - さらにページテキストをパラグラフ単位で分割し、各チャンクに
           Embedding ベクトルを付与したチャンクドキュメントを追加登録する。
@@ -274,6 +291,28 @@ class FileIndexer:
 
         for page in parser.parse(path):
             doc_id = f"{meta.file_md5}_{page.page_number:04d}"
+            if page.record is not None:
+                doc = dict(page.record)
+                if doc.get("id") is None or doc.get("id") == "":
+                    doc["id"] = doc_id
+                for key, value in {
+                    **file_fields,
+                    "page_number_i": page.page_number,
+                    "page_total_i": page.page_total,
+                }.items():
+                    doc.setdefault(key, value)
+                if use_embedding and "vector" not in doc:
+                    text = next((doc[key] for key in ("body", "text", "text_ja", "text_en")
+                                 if isinstance(doc.get(key), str) and doc[key].strip()), None)
+                    if text is not None:
+                        vectors = engine.embedding.embed_documents([text])
+                        if len(vectors) != 1 or len(vectors[0]) != engine.embedding.dimension:
+                            raise ValueError("Invalid embedding for JSONL record")
+                        doc["vector"] = list(vectors[0])
+                engine.add_json(doc)
+                pages_indexed += 1
+                continue
+
             doc = {
                 "id": doc_id,
                 "body": page.text,

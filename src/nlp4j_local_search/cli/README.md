@@ -13,6 +13,7 @@ Command-line tools and interactive utilities for `nlp4j-local-search`.
 ```text
 src/nlp4j_local_search/cli/
 ├── __init__.py           # Package entry and re-exports
+├── main.py               # Unified command dispatcher
 ├── README.md             # This documentation
 ├── commands.py           # Backward-compatibility re-export of data.commands
 ├── context.py            # Backward-compatibility re-export of data.context
@@ -34,9 +35,11 @@ src/nlp4j_local_search/cli/
 | Command | Entry Point | Description |
 |---|---|---|
 | `nlp4j-data` | `nlp4j_local_search.cli.data.shell:main` | Interactive REPL for inspecting, transforming, and saving JSONL datasets. |
-| `nlp4j-local-search` | `nlp4j_local_search.cli.search.main:main` | CLI command for search operations using local search engine. |
+| `nlp4j-local-search` | `nlp4j_local_search.cli.main:main` | Unified CLI: serve, shell, data, mcp, info. |
 
 ---
+
+The canonical entry point is `nlp4j-local-search`. Run `nlp4j-local-search --help` for commands. The legacy `--lang ...` invocation still launches the search shell; `nlp4j-local-search shell --lang ja` is recommended.
 
 ## 1. Data Manipulation Shell (`nlp4j-data`)
 

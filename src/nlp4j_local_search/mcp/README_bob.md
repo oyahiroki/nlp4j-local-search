@@ -12,7 +12,7 @@ nlp4j-local-search/src/nlp4j_local_search/mcp/README_bob.md
 ## 前提条件
 
 - Bob がインストールされていること
-- Python 3.9 以上がインストールされていること（`python --version` で確認）
+- Python 3.10 以上がインストールされていること（`python --version` で確認）
 - Java 21 以上がインストールされていること（`java --version` で確認）
 
 ---

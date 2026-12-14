@@ -1,433 +1,149 @@
-<!DOCTYPE html>
-<html lang="ja">
+<!doctype html>
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>nlp4j-local-search</title>
-<style>
-  :root {
-    --bg: #ffffff;
-    --surface: #f7f8fa;
-    --border: #e5e7eb;
-    --text: #1f2328;
-    --muted: #57606a;
-    --accent: #3b82d4;
-    --error: #d1242f;
-    --ok: #1a7f37;
-    --warn: #9a6700;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-size: 14px;
-    line-height: 1.6;
-  }
-  main { max-width: 960px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 18px; margin: 0 0 12px; }
-  h2 { font-size: 16px; margin: 0 0 8px; }
-
-  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
-  .tab-btn {
-    background: none; border: none; border-bottom: 2px solid transparent;
-    padding: 8px 16px; font: inherit; color: var(--muted); cursor: pointer;
-  }
-  .tab-btn:hover { color: var(--text); }
-  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
-  .tab-panel { display: none; }
-  .tab-panel.active { display: block; }
-
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-bottom: 12px; }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .row + .row { margin-top: 8px; }
-  .grow { flex: 1 1 auto; min-width: 0; }
-
-  input[type="text"], select {
-    font: inherit; color: var(--text); background: var(--bg);
-    border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px;
-  }
-  input[type="text"] { width: 100%; }
-  input[type="text"]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-
-  button {
-    font: inherit; border: 1px solid var(--border); background: var(--bg); color: var(--text);
-    border-radius: 4px; padding: 6px 12px; cursor: pointer;
-  }
-  button:hover:not(:disabled) { background: var(--surface); }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.primary:hover:not(:disabled) { background: #2f6fb8; }
-  a.link { color: var(--accent); cursor: pointer; text-decoration: none; white-space: nowrap; }
-  a.link:hover { text-decoration: underline; }
-
-  .badge {
-    display: inline-block; background: var(--surface); border: 1px solid var(--border);
-    border-radius: 12px; padding: 2px 12px; font-weight: 600;
-  }
-  .header-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-
-  .field-row { display: flex; gap: 8px; align-items: center; }
-  .field-row + .field-row { margin-top: 6px; }
-  .field-label { width: 160px; flex: 0 0 160px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .field-row select { flex: 1 1 auto; min-width: 0; max-width: 360px; }
-
-  .muted { color: var(--muted); }
-  .error { color: var(--error); }
-  .ok { color: var(--ok); }
-  .warn { color: var(--warn); }
-
-  .spinner {
-    display: inline-block; width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;
-    border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
-  th { background: var(--surface); font-weight: 600; white-space: nowrap; }
-  td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
-  td.id { word-break: break-all; }
-
-  dl.result { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 0; }
-  dl.result dt { color: var(--muted); }
-  dl.result dd { margin: 0; word-break: break-all; }
-
-  @media (max-width: 600px) {
-    .field-label { width: 100%; flex: 1 1 100%; }
-    .field-row { flex-wrap: wrap; }
-    .field-row select { max-width: none; }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#212529">
+  <title>NLP4J | Local Search</title>
+  <link rel="stylesheet" href="/static/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/nlp4j.css">
+  <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
+  <script defer src="/static/app.js"></script>
 </head>
-<body>
-<main>
-  <h1>nlp4j-local-search</h1>
-
-  <div class="tabs" role="tablist">
-    <button class="tab-btn active" id="tab-btn-search" role="tab" data-tab="search">🔍 検索</button>
-    <button class="tab-btn" id="tab-btn-upload" role="tab" data-tab="upload">📁 アップロード</button>
-  </div>
-
-  <!-- 検索タブ -->
-  <section id="tab-search" class="tab-panel active" role="tabpanel">
-    <div class="header-row">
-      <span class="badge" id="doc-count">ドキュメント数: -件</span>
-      <button type="button" id="refresh-btn">更新</button>
-    </div>
-
-    <div class="card">
-      <div class="row">
-        <div class="grow"><input type="text" id="query-input" placeholder='Lucene クエリ (例: body:検索 AND category:"news")' autocomplete="off"></div>
-        <a class="link" id="clear-link">クリア</a>
-      </div>
-      <div id="field-filters" style="margin-top: 12px;"></div>
-      <div class="row" style="margin-top: 12px;">
-        <button type="button" class="primary" id="search-btn">検索</button>
-        <label class="muted">表示件数
-          <select id="limit-select">
-            <option value="10" selected>10</option>
-            <option value="20">20</option>
-            <option value="50">50</option>
-            <option value="100">100</option>
-          </select>
-        </label>
+<body class="d-flex flex-column">
+  <a class="visually-hidden-focusable" href="#main">Skip to content</a>
+  <header class="navbar navbar-dark bg-dark">
+    <div class="container">
+      <div class="navbar-brand d-flex align-items-center flex-wrap me-0">
+        <a href="https://nlp4j.org/" class="d-flex align-items-center text-white text-decoration-none" target="_blank" rel="noopener">
+          <img src="/static/favicon.png" alt="" width="28" height="28" class="me-2 rounded"><span>NLP4J</span>
+        </a>
+        <span class="text-secondary mx-2" aria-hidden="true">|</span><span class="text-white">Local Search</span>
       </div>
     </div>
-
-    <div id="search-status"></div>
-    <div id="search-results"></div>
-  </section>
-
-  <!-- アップロードタブ -->
-  <section id="tab-upload" class="tab-panel" role="tabpanel">
-    <h2>ファイルをインデックスに追加</h2>
-    <p class="muted">CSV / JSON / JSONL (標準対応)&nbsp; | &nbsp;PDF / Word (.docx) / PowerPoint (.pptx) は file-indexer オプションが必要</p>
-    <div class="card">
-      <div class="row">
-        <input type="file" id="file-input" accept=".csv,.json,.jsonl,.jsonl.gz,.pdf,.docx,.pptx">
-        <button type="button" class="primary" id="upload-btn">アップロード &amp; インデックス</button>
-      </div>
+  </header>
+  <main id="main" class="container py-4">
+    <nav class="nav nav-tabs mb-4" aria-label="Main navigation">
+      <a class="nav-link active" href="#search" data-page="search" aria-current="page">Search</a>
+      <a class="nav-link" href="#data" data-page="data">Data</a>
+      <a class="nav-link" href="#analysis" data-page="analysis">Analysis</a>
+      <a class="nav-link" href="#api" data-page="api">API</a>
+      <a class="nav-link" href="#about" data-page="about">About</a>
+    </nav>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <p class="text-muted small mb-0" id="index-info" role="status">Connecting to the search index…</p>
+      <button class="btn btn-sm btn-outline-secondary" id="refresh-btn" type="button">Refresh index</button>
     </div>
-    <div id="upload-status"></div>
-  </section>
-</main>
-
-<script>
-(function () {
-  "use strict";
-
-  const $ = (id) => document.getElementById(id);
-
-  // ---------- helpers ----------
-  async function apiError(res) {
-    let msg = res.status + " " + res.statusText;
-    try {
-      const data = await res.json();
-      if (data && data.detail) {
-        msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
-      }
-    } catch (_) { /* ignore non-JSON body */ }
-    return new Error(msg);
-  }
-
-  function setMessage(el, text, cls, spinner) {
-    el.textContent = "";
-    const p = document.createElement("p");
-    if (cls) p.className = cls;
-    if (spinner) {
-      const s = document.createElement("span");
-      s.className = "spinner";
-      p.appendChild(s);
-    }
-    p.appendChild(document.createTextNode(text));
-    el.appendChild(p);
-  }
-
-  // ---------- tabs ----------
-  function switchTab(name) {
-    document.querySelectorAll(".tab-btn").forEach((b) =>
-      b.classList.toggle("active", b.dataset.tab === name));
-    document.querySelectorAll(".tab-panel").forEach((p) =>
-      p.classList.toggle("active", p.id === "tab-" + name));
-  }
-
-  // ---------- count ----------
-  async function loadCount() {
-    const badge = $("doc-count");
-    try {
-      const res = await fetch("/api/count");
-      if (!res.ok) throw await apiError(res);
-      const data = await res.json();
-      badge.textContent = "ドキュメント数: " + data.count + "件";
-    } catch (e) {
-      badge.textContent = "ドキュメント数: 取得失敗";
-    }
-  }
-
-  // ---------- fields ----------
-  async function loadFields() {
-    const container = $("field-filters");
-    container.textContent = "";
-    try {
-      const res = await fetch("/api/fields");
-      if (!res.ok) throw await apiError(res);
-      const data = await res.json();
-      const fields = data.fields || [];
-      if (fields.length === 0) {
-        const p = document.createElement("p");
-        p.className = "muted";
-        p.textContent = "フィルタ可能なフィールドはありません";
-        container.appendChild(p);
-        return;
-      }
-      fields.forEach((f) => container.appendChild(buildFieldRow(f.name)));
-    } catch (e) {
-      const p = document.createElement("p");
-      p.className = "error";
-      p.textContent = "フィールド取得エラー: " + e.message;
-      container.appendChild(p);
-    }
-  }
-
-  function buildFieldRow(fieldName) {
-    const row = document.createElement("div");
-    row.className = "field-row";
-
-    const label = document.createElement("span");
-    label.className = "field-label";
-    label.textContent = fieldName;
-    label.title = fieldName;
-
-    const select = document.createElement("select");
-    select.dataset.field = fieldName;
-    select.appendChild(new Option("-- 値を選択 --", ""));
-
-    const addBtn = document.createElement("button");
-    addBtn.type = "button";
-    addBtn.textContent = "+";
-    addBtn.title = "クエリに追加";
-
-    // Lazy-load values on first focus / click
-    select.addEventListener("focus", () => loadFieldValues(fieldName, select));
-    select.addEventListener("mousedown", () => loadFieldValues(fieldName, select));
-
-    addBtn.addEventListener("click", async () => {
-      await loadFieldValues(fieldName, select);
-      if (!select.value) return;
-      appendToQuery(fieldName, select.value);
-    });
-
-    row.append(label, select, addBtn);
-    return row;
-  }
-
-  async function loadFieldValues(fieldName, selectEl) {
-    if (selectEl.dataset.loaded === "1" || selectEl.dataset.loading === "1") return;
-    selectEl.dataset.loading = "1";
-    try {
-      const res = await fetch("/api/aggregate/" + encodeURIComponent(fieldName));
-      if (!res.ok) throw await apiError(res);
-      const data = await res.json();
-      const current = selectEl.value;
-      selectEl.textContent = "";
-      selectEl.appendChild(new Option("-- 値を選択 --", ""));
-      (data.buckets || []).forEach((b) => {
-        selectEl.appendChild(new Option(b.key + " (" + b.doc_count + ")", b.key));
-      });
-      selectEl.value = current;
-      selectEl.dataset.loaded = "1";
-    } catch (e) {
-      selectEl.title = "値取得エラー: " + e.message;
-    } finally {
-      delete selectEl.dataset.loading;
-    }
-  }
-
-  function appendToQuery(fieldName, value) {
-    const input = $("query-input");
-    const term = fieldName + ':"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
-    const cur = input.value.trim();
-    input.value = cur === "" ? term : cur + " " + term;
-    input.focus();
-  }
-
-  // ---------- search ----------
-  async function search() {
-    const query = $("query-input").value.trim();
-    const limit = parseInt($("limit-select").value, 10);
-    const status = $("search-status");
-    const results = $("search-results");
-    const btn = $("search-btn");
-
-    results.textContent = "";
-    if (!query) {
-      setMessage(status, "クエリを入力してください", "error");
-      return;
-    }
-
-    btn.disabled = true;
-    setMessage(status, "検索中...", "muted", true);
-    try {
-      const res = await fetch("/api/search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: query, limit: limit })
-      });
-      if (!res.ok) throw await apiError(res);
-      const data = await res.json();
-      renderResults(data, status, results);
-    } catch (e) {
-      setMessage(status, "検索エラー: " + e.message, "error");
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  function renderResults(data, status, results) {
-    const hits = data.results || [];
-    setMessage(status, data.total + "件ヒット", "");
-    status.firstChild.style.fontWeight = "600";
-    if (hits.length === 0) return;
-
-    const wrap = document.createElement("div");
-    wrap.className = "table-wrap";
-    const table = document.createElement("table");
-    const thead = table.createTHead().insertRow();
-    ["Score", "ID", "Body"].forEach((h) => {
-      const th = document.createElement("th");
-      th.textContent = h;
-      thead.appendChild(th);
-    });
-    const tbody = table.createTBody();
-    hits.forEach((h) => {
-      const tr = tbody.insertRow();
-      const score = tr.insertCell();
-      score.className = "num";
-      score.textContent = Number(h.score).toFixed(4);
-      const id = tr.insertCell();
-      id.className = "id";
-      id.textContent = h.id;
-      const body = tr.insertCell();
-      const text = h.body == null ? "" : String(h.body);
-      body.textContent = text.length > 200 ? text.slice(0, 200) + "…" : text;
-    });
-    wrap.appendChild(table);
-    results.appendChild(wrap);
-  }
-
-  // ---------- upload ----------
-  async function uploadFile() {
-    const input = $("file-input");
-    const status = $("upload-status");
-    const btn = $("upload-btn");
-
-    if (!input.files || input.files.length === 0) {
-      setMessage(status, "ファイルを選択してください", "error");
-      return;
-    }
-    const form = new FormData();
-    form.append("file", input.files[0]);
-
-    btn.disabled = true;
-    setMessage(status, "アップロード中...", "muted", true);
-    try {
-      const res = await fetch("/api/upload", { method: "POST", body: form });
-      if (!res.ok) throw await apiError(res);
-      const data = await res.json();
-      renderUploadResult(data, status);
-      if (data.status === "indexed") {
-        await loadCount();
-      }
-    } catch (e) {
-      setMessage(status, "アップロードエラー: " + e.message, "error");
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  function renderUploadResult(data, status) {
-    const labels = { indexed: ["成功", "ok"], skipped: ["スキップ", "warn"], error: ["エラー", "error"] };
-    const lbl = labels[data.status] || [String(data.status), ""];
-
-    status.textContent = "";
-    const dl = document.createElement("dl");
-    dl.className = "result";
-    const rows = [
-      ["ステータス", lbl[0], lbl[1]],
-      ["ファイル名", data.file_name, ""],
-      ["インデックス件数", data.pages_indexed, ""],
-      ["経過時間", data.elapsed_seconds == null ? "-" : Number(data.elapsed_seconds).toFixed(2) + " 秒", ""]
-    ];
-    if (data.error) rows.push(["詳細", data.error, "error"]);
-    rows.forEach(([k, v, cls]) => {
-      const dt = document.createElement("dt");
-      dt.textContent = k;
-      const dd = document.createElement("dd");
-      dd.textContent = v == null ? "-" : v;
-      if (cls) dd.className = cls;
-      dl.append(dt, dd);
-    });
-    status.appendChild(dl);
-  }
-
-  // ---------- init ----------
-  document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll(".tab-btn").forEach((b) =>
-      b.addEventListener("click", () => switchTab(b.dataset.tab)));
-    $("refresh-btn").addEventListener("click", loadCount);
-    $("clear-link").addEventListener("click", () => { $("query-input").value = ""; $("query-input").focus(); });
-    $("search-btn").addEventListener("click", search);
-    $("query-input").addEventListener("keydown", (e) => { if (e.key === "Enter") search(); });
-    $("upload-btn").addEventListener("click", uploadFile);
-
-    loadCount();
-    loadFields();
-  });
-})();
-</script>
+    <div id="global-error" class="alert alert-danger" role="alert" hidden></div>
+    <section id="page-search" aria-labelledby="search-title">
+      <h1 class="h3" id="search-title">Search documents</h1>
+      <p class="text-muted">Search your local collection and narrow results using field values.</p>
+      <form id="search-form" class="mb-4">
+        <label for="query-input" class="form-label">Query</label>
+        <div class="input-group mb-2">
+          <input id="query-input" type="search" class="form-control" placeholder="Enter keywords or Lucene query" autocomplete="off">
+          <button type="submit" class="btn btn-primary" id="search-btn">Search</button>
+          <button type="button" id="clear-btn" class="btn btn-outline-secondary">Clear</button>
+        </div>
+        <div class="row g-2 align-items-end">
+          <div class="col-sm-5"><label for="search-mode" class="form-label small">Search mode</label><select id="search-mode" class="form-select form-select-sm"><option value="keyword">Keyword / Lucene</option><option value="semantic" disabled>Semantic (requires embedding)</option></select></div>
+          <div class="col-sm-3"><label for="limit-select" class="form-label small">Results per page</label><select id="limit-select" class="form-select form-select-sm"><option>10</option><option selected>20</option><option>50</option><option>100</option></select></div>
+          <div class="col-sm-4"><div class="form-text" id="mode-help">Leave query empty to browse all documents.</div></div>
+        </div>
+      </form>
+      <div class="row g-4">
+        <aside class="col-lg-3" aria-labelledby="filters-title">
+          <div class="border rounded p-3">
+            <div class="d-flex align-items-center justify-content-between gap-2"><h2 class="h5 mb-0" id="filters-title">Filters</h2><button id="clear-filters" class="btn btn-sm btn-link" type="button">Reset</button></div>
+            <p class="small text-muted mt-2">Choose a field to explore its values. Select a value to filter the results.</p>
+            <div id="active-filters" class="mb-3"></div>
+            <label class="form-label small" for="facet-field">Field</label>
+            <select id="facet-field" class="form-select form-select-sm mb-2"></select>
+            <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="load-facets">Show values</button>
+            <div class="small text-muted my-2" id="facet-status" role="status"></div>
+            <div id="facet-values" class="list-group list-group-flush"></div>
+          </div>
+        </aside>
+        <div class="col-lg-9">
+          <div class="d-flex justify-content-between flex-wrap gap-2 align-items-center mb-2">
+            <h2 class="h5 mb-0">Results</h2>
+            <button id="download-results" class="btn btn-sm btn-outline-secondary" type="button" disabled>Download page (JSON)</button>
+          </div>
+          <p id="search-status" role="status" class="small text-muted mb-3">Loading…</p>
+          <div id="search-results" class="list-group"></div>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3" id="pagination" hidden>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="prev-page">Previous</button>
+            <span class="small text-muted" id="page-label"></span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="next-page">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="page-data" aria-labelledby="data-title" hidden>
+      <h1 class="h3" id="data-title">Data management</h1>
+      <p class="text-muted">Add files to the current index and inspect its fields.</p>
+      <div class="border rounded p-3 mb-4">
+        <h2 class="h5">Index a file</h2>
+        <p class="small text-muted">CSV / JSON / JSONL (including .gz), PDF / DOCX / PPTX. Office documents and PDF require the optional file-indexer package. JSONL records are indexed as individual fields. Other records and pages become searchable documents with file metadata.</p>
+        <form id="upload-form">
+          <label for="file-input" class="form-label">File</label>
+          <input class="form-control mb-2" type="file" id="file-input" accept=".csv,.json,.jsonl,.gz,.pdf,.docx,.pptx" required>
+          <p class="form-text" id="upload-limit">Maximum file size: 100 MiB. Use trusted local files only.</p>
+          <button type="submit" class="btn btn-primary" id="upload-btn">Index file</button>
+        </form>
+        <div id="upload-status" class="mt-3" role="status"></div>
+      </div>
+      <h2 class="h5">Index fields</h2>
+      <p class="text-muted small">In-memory indexes are not automatically saved. Open a saved index at startup with <code>--index-dir</code>.</p>
+      <div class="table-responsive"><table class="table table-sm table-bordered"><thead class="table-light"><tr><th scope="col">Field</th><th scope="col">Type</th></tr></thead><tbody id="field-table"></tbody></table></div>
+    </section>
+    <section id="page-analysis" aria-labelledby="analysis-title" hidden>
+      <h1 class="h3" id="analysis-title">Analyze documents</h1>
+      <p class="text-muted">Explore term frequencies, date distributions and relative rates.</p>
+      <form id="analysis-form" class="mb-4">
+        <div class="row g-3">
+          <div class="col-md-6"><label for="analysis-operation" class="form-label">Operation</label><select id="analysis-operation" class="form-select"><option value="aggregate">Terms aggregation</option><option value="date_histogram">Date histogram</option><option value="relative_rate">Relative rate</option></select></div>
+          <div class="col-md-6"><label for="analysis-field" class="form-label">Field</label><select id="analysis-field" class="form-select" required></select></div>
+          <div class="col-12"><label for="analysis-query" class="form-label">Lucene query</label><div class="input-group"><input id="analysis-query" class="form-control" placeholder="Empty = all documents (except relative rate)"><button id="use-search-query" class="btn btn-outline-secondary" type="button">Use search query</button></div><div class="form-text">Analysis uses this query, independently of search filters.</div></div>
+          <div class="col-md-4" id="analysis-size-wrap"><label for="analysis-size" class="form-label">Maximum terms</label><input id="analysis-size" type="number" class="form-control" min="1" max="100" value="20"></div>
+          <div class="col-md-4" id="analysis-interval-wrap" hidden><label for="analysis-interval" class="form-label">Interval</label><select id="analysis-interval" class="form-select"><option>year</option><option selected>month</option><option>hour</option></select></div>
+          <div class="col-md-4" id="analysis-candidates-wrap" hidden><label for="analysis-candidates" class="form-label">Candidate size</label><input id="analysis-candidates" type="number" class="form-control" min="1" max="10000" value="1000"></div>
+        </div>
+        <button type="submit" id="analysis-btn" class="btn btn-primary mt-3">Analyze</button>
+      </form>
+      <hr>
+      <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0">Analysis results</h2><button id="download-analysis" class="btn btn-sm btn-outline-secondary" disabled type="button">Download JSON</button></div>
+      <p id="analysis-status" role="status" class="small text-muted">Select an operation and field.</p>
+      <div class="table-responsive" id="analysis-results"></div>
+    </section>
+    <section id="page-api" hidden aria-labelledby="api-title">
+      <h1 class="h3" id="api-title">REST API</h1>
+      <p>The browser and external applications use the same search index. <a href="/docs" target="_blank" rel="noopener">Swagger UI</a> · <a href="/openapi.json" target="_blank" rel="noopener">OpenAPI JSON</a></p>
+      <div class="table-responsive"><table class="table table-sm table-bordered"><thead class="table-light"><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead><tbody>
+        <tr><td>POST</td><td><code>/api/v1/search</code></td><td>Keyword or semantic search</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/info</code></td><td>Index and application information</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/health</code></td><td>Server readiness</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/fields</code></td><td>Index schema</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/count</code></td><td>Document count</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/aggregate</code></td><td>Terms aggregation</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/date_histogram</code></td><td>Date histogram</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/relative_rate</code></td><td>Relative rate</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/upload</code></td><td>Multipart file indexing</td></tr>
+        <tr><td>GET / POST</td><td><code>/{index}/_search</code></td><td>OpenSearch-style search (supported subset)</td></tr>
+        <tr><td>GET / POST</td><td><code>/{index}/_count</code></td><td>OpenSearch-style count</td></tr>
+        <tr><td>GET</td><td><code>/{index}/_mapping</code></td><td>OpenSearch-style mapping</td></tr>
+      </tbody></table></div>
+      <h2 class="h5 mt-3">Search example</h2><pre class="bg-light border rounded p-3" id="curl-example"></pre>
+      <p class="small text-muted">Legacy /api routes remain available. The OpenSearch-style API is not a full OpenSearch server.</p>
+    </section>
+    <section id="page-about" hidden aria-labelledby="about-title">
+      <h1 class="h3" id="about-title">About</h1>
+      <p>Apache Lucene-based local search and text analytics for Python.</p>
+      <pre id="server-info" class="bg-light border rounded p-3">Loading…</pre>
+      <p>Requires Java 21+ and Python 3.10+. The application has no built-in authentication or TLS. Keep it on localhost or use a trusted, appropriately protected environment.</p>
+      <p><a href="https://nlp4j.org/">NLP4J</a> · <a href="https://github.com/oyahiroki/nlp4j-local-search">GitHub</a> · <a href="https://pypi.org/project/nlp4j-local-search/">PyPI</a></p>
+    </section>
+  </main>
+  <footer class="border-top bg-light py-3 mt-auto"><div class="container d-flex flex-wrap justify-content-between gap-2 small text-muted"><span id="version">nlp4j-local-search</span><span id="server-status" role="status">Connecting…</span></div></footer>
 </body>
 </html>

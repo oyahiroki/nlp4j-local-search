@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from nlp4j_local_search import SearchEngine
-from nlp4j_local_search.data.pipeline import DataPipeline
+from nlp4j_local_search.runtime import EngineConfig, create_engine
 
 _engine: SearchEngine | None = None
 
@@ -17,28 +17,11 @@ def initialize_engine(
 ) -> None:
     global _engine
 
-    if index_dir is not None:
-        _engine = SearchEngine.open(
-            index_dir,
-            embedding=embedding,
-            jvm_args=jvm_args,
-        )
-    elif data_path is not None:
-        engine = SearchEngine(
-            lang,
-            auto_analyze=auto_analyze,
-            embedding=embedding,
-            jvm_args=jvm_args,
-        )
-        DataPipeline.from_jsonl(data_path, engine=engine).load()
-        _engine = engine
-    else:
-        _engine = SearchEngine(
-            lang,
-            auto_analyze=auto_analyze,
-            embedding=embedding,
-            jvm_args=jvm_args,
-        )
+    # Preserve legacy priority: an existing index takes precedence over data.
+    _engine = create_engine(EngineConfig(lang=lang, auto_analyze=auto_analyze,
+                                         data_path=None if index_dir else data_path,
+                                         index_dir=index_dir, jvm_args=jvm_args,
+                                         embedding=embedding), factory=SearchEngine)
 
 
 def get_engine() -> SearchEngine:

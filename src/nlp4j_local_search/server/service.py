@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from nlp4j_local_search import SearchEngine
+from nlp4j_local_search.runtime import EngineConfig
 
 from .models import SearchRequest
 from .plan import (
@@ -17,14 +18,18 @@ from .query import QueryPlanner
 
 @dataclass
 class ServerConfig:
-
+    # Keep the original constructor argument order for compatibility.
     lang: str = "en"
-
     index_name: str = "default"
-
     auto_analyze: bool = False
-
     data_path: str | None = None
+    index_dir: str | None = None
+    jvm_args: list[str] | None = None
+    embedding: bool = False
+
+    def engine_config(self) -> EngineConfig:
+        return EngineConfig(self.lang, self.auto_analyze, self.data_path,
+                            self.index_dir, self.jvm_args, self.embedding)
 
 
 class SearchService:

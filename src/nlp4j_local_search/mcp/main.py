@@ -72,7 +72,7 @@ def _add_sse_args(p: argparse.ArgumentParser) -> None:
     )
 
 
-def main() -> None:
+def main(argv=None) -> None:
     parser = argparse.ArgumentParser(
         prog="nlp4j-local-search-mcp",
         description="nlp4j-local-search MCP サーバー",
@@ -99,7 +99,7 @@ def main() -> None:
     _add_common_args(sse_parser)
     _add_sse_args(sse_parser)
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     # SearchEngine を初期化する
     initialize_engine(

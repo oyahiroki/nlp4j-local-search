@@ -22,7 +22,15 @@ pip install "nlp4j-local-search[server]" httpx
 
 ---
 
-## Quick Start
+## Unified server (0.10.0)
+
+```bash
+nlp4j-local-search serve --lang ja --data mydata.jsonl.gz
+```
+
+Open `/` for the search application, `/docs` for Swagger UI, or call the OpenSearch-style endpoints on the same index. `serve --no-webui` retains a JSON root response. The legacy command below also retains this response and its required `--lang` option. Both modes provide the versioned NLP4J JSON API; see [application guide](../web_simple/README.md).
+
+## Quick Start — legacy API launcher
 
 ```bash
 nlp4j-local-search-server api --lang ja --index myindex --data mydata.jsonl.gz

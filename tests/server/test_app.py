@@ -7,6 +7,7 @@ JVM 不要。
 import pytest
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
+from types import SimpleNamespace
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
@@ -51,6 +52,10 @@ def app_client(docs=None, total=None, field_kinds=None):
         engine_mock.field_kind = MagicMock(side_effect=lambda f: field_kinds.get(f, "TEXT"))
     else:
         engine_mock.field_kind = MagicMock(return_value="TEXT")
+
+    engine_mock.embedding = None
+    engine_mock.field_info = MagicMock(side_effect=lambda f: SimpleNamespace(
+        name=f, type=engine_mock.field_kind(f), dimension=None, similarity=None, model=None))
 
     config = ServerConfig(lang="en", index_name="test_index")
 

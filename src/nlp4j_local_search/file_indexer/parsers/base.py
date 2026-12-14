@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, Protocol, runtime_checkable
+from typing import Any, Iterator, Protocol, runtime_checkable
 
 
 @dataclass(frozen=True)
@@ -19,11 +19,13 @@ class ParsedPage:
         page_total:  Total number of pages / records in the file.
         text:        Textual representation of this page (Markdown for
                      document files, JSON string for data files).
+        record:      Original JSON object for structured JSONL indexing, or None.
     """
 
     page_number: int
     page_total: int
     text: str
+    record: dict[str, Any] | None = None
 
 
 @runtime_checkable

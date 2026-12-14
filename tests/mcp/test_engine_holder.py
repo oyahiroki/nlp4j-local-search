@@ -97,14 +97,10 @@ class TestInitializeEngineWithDataPath:
         with patch(
             "nlp4j_local_search.mcp.engine_holder.SearchEngine",
             return_value=mock_engine,
-        ), patch(
-            "nlp4j_local_search.mcp.engine_holder.DataPipeline"
-        ) as MockPipeline:
-            MockPipeline.from_jsonl.return_value = mock_pipeline
+        ):
+            mock_engine.data.return_value = mock_pipeline
             holder.initialize_engine(lang="ja", data_path="data.jsonl")
-            MockPipeline.from_jsonl.assert_called_once_with(
-                "data.jsonl", engine=mock_engine
-            )
+            mock_engine.data.assert_called_once_with("data.jsonl")
             mock_pipeline.load.assert_called_once()
             assert holder.get_engine() is mock_engine
 

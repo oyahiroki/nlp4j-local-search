@@ -1,4 +1,9 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from nlp4j_local_search.runtime import create_engine
+from nlp4j_local_search._version import package_version
 
 from fastapi import (
     FastAPI,
@@ -27,73 +32,52 @@ from .service import (
 
 def create_app(
     config: ServerConfig | None = None,
+    *,
+    webui: bool = False,
+    engine: SearchEngine | None = None,
+    own_engine: bool = False,
 ) -> FastAPI:
+    """One application, one service, one engine. Legacy API root remains JSON.
 
-    if config is None:
-        config = ServerConfig()
-
-    holder = {}
+    An injected engine is borrowed unless own_engine=True; created engines
+    are always closed on shutdown. All routes use app-local state.
+    """
+    config = config or ServerConfig()
 
     @asynccontextmanager
-    async def lifespan(
-        app: FastAPI,
-    ):
-
-        engine = SearchEngine(
-            lang=config.lang,
-            auto_analyze=(
-                config.auto_analyze
-            ),
-        )
-
-        if config.data_path:
-
-            engine.data(
-                config.data_path
-            ).load()
-
-        holder["service"] = (
-            SearchService(
-                engine=engine,
-                index_name=(
-                    config.index_name
-                ),
-            )
-        )
-
+    async def lifespan(app: FastAPI):
+        active = engine if engine is not None else create_engine(config.engine_config(), factory=SearchEngine)
         try:
-
+            app.state.service = SearchService(active, config.index_name)
             yield
-
         finally:
-
-            holder.clear()
-
-            close = getattr(
-                engine,
-                "close",
-                None,
-            )
-
-            if close:
-                close()
+            app.state.service = None
+            if engine is None or own_engine:
+                active.close()
 
     app = FastAPI(
-        title=(
-            "NLP4J Local Search "
-            "REST API"
-        ),
-        description=(
-            "Elasticsearch/OpenSearch-style "
-            "REST API for NLP4J Local Search"
-        ),
-        version="0.1.0",
+        title="NLP4J Local Search",
+        description="NLP4J and Elasticsearch/OpenSearch-style REST API",
+        version=package_version(),
         lifespan=lifespan,
     )
 
     def service() -> SearchService:
+        return app.state.service
 
-        return holder["service"]
+    # A single set of JSON routes, with optional static web application.
+    from .browser import router as browser_router, legacy_router, upload_router
+    app.include_router(browser_router)
+    app.include_router(legacy_router)
+    app.include_router(upload_router)
+    if webui:
+        static_dir = Path(__file__).parent.parent / "web_simple" / "static"
+        app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+        @app.get("/", include_in_schema=False)
+        @app.get("/ui", include_in_schema=False)
+        def index_page():
+            return FileResponse(static_dir / "index.html")
 
     def check_index(
         index: str,
@@ -122,10 +106,10 @@ def create_app(
     # root
     # --------------------------------------------
 
-    @app.get("/")
     def root():
 
-        caps = service().capabilities()
+        with service().lock:
+            caps = service().capabilities()
 
         return {
             "name":
@@ -141,6 +125,10 @@ def create_app(
             "with NLP4J",
             "capabilities": caps,
         }
+
+    app.add_api_route("/api/v1/cluster", root, methods=["GET"])
+    if not webui:
+        app.add_api_route("/", root, methods=["GET"])
 
     # --------------------------------------------
     # search GET
@@ -262,7 +250,8 @@ def create_app(
 
         check_index(index)
 
-        return service().mapping()
+        with service().lock:
+            return service().mapping()
 
     return app
 
@@ -274,9 +263,8 @@ def run_search(
 
     try:
 
-        return service.search(
-            request
-        )
+        with service.lock:
+            return service.search(request)
 
     except UnsupportedQueryError as e:
 
@@ -330,7 +318,8 @@ def run_count(
 
     try:
 
-        return service.count(query)
+        with service.lock:
+            return service.count(query)
 
     except QueryError as e:
 

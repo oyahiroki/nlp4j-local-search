@@ -1,0 +1,5 @@
+/* NLP4J common layout: keep Bootstrap defaults. */
+body { min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; }
+pre { min-height: 4rem; max-height: 60vh; overflow: auto; }
+textarea { resize: vertical; }

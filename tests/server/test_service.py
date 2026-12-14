@@ -5,6 +5,7 @@ SearchEngine をモックして JVM 不要。
 """
 import pytest
 from unittest.mock import MagicMock, patch
+from types import SimpleNamespace
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
@@ -50,10 +51,12 @@ def make_engine(
 
     engine.fields.return_value = []
 
-    # field_info は存在しない（field_kind フォールバックを使う）
-    del engine.field_info
-    # hasattr() が False を返すように設定
-    engine.__class__ = type("MockEngine", (), {})
+    # The real SearchEngine now exposes field_info(name) and fields() -> list[str].
+    def info(name):
+        kind = engine.field_kind(name)
+        return None if kind is None else SimpleNamespace(name=name, type=kind,
+            dimension=None, similarity=None, model=None)
+    engine.field_info.side_effect = info
 
     return engine
 
@@ -300,9 +303,9 @@ class TestMapping:
 
     def test_vector_field(self):
         service, engine = make_service()
-        engine.fields.return_value = [
-            {"name": "vector", "type": "VECTOR", "dimension": 1024, "similarity": "cosine", "model": "e5-large"}
-        ]
+        engine.fields.return_value = ["vector"]
+        engine.field_info.side_effect = None
+        engine.field_info.return_value = SimpleNamespace(name="vector", type="VECTOR", dimension=1024, similarity="cosine", model="e5-large")
         resp = service.mapping()
         props = resp["test_index"]["mappings"]["properties"]
         assert props["vector"]["type"] == "dense_vector"
@@ -312,12 +315,12 @@ class TestMapping:
 
 
 # ---------------------------------------------------------------------------
-# field_type フォールバック
+# field_type
 # ---------------------------------------------------------------------------
 
 class TestFieldType:
 
-    def test_field_kind_fallback(self):
+    def test_field_type_from_field_info(self):
         service, engine = make_service(field_kinds={"text_ja": "TEXT"})
         ft = service.field_type("text_ja")
         assert ft == "TEXT"
